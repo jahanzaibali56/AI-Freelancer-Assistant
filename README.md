@@ -120,10 +120,8 @@ AI-Freelancer-Assistant/
 │   └── src/
 ├── database/
 │   ├── schema.sql
-│   └── ai_freelancer_assistant.sql
 ├── API_DOCUMENTATION.md
 ├── PROJECT_DOCUMENTATION.md
-├── DEPLOYMENT_GUIDE.md
 └── README.md
 ```
 
@@ -173,8 +171,8 @@ DB_USER=root
 DB_PASSWORD=
 DB_NAME=ai_freelancer_assistant
 DB_PORT=3306
-GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.0-flash
+GROQ_API_KEY=your_gemini_api_key_here
+GROQ_MODEL=
 ```
 
 ---
@@ -184,7 +182,7 @@ GEMINI_MODEL=gemini-2.0-flash
 Import this file in MySQL:
 
 ```text
-database/ai_freelancer_assistant.sql
+database/schema.sql
 ```
 
 Or run backend once. The backend automatically creates required tables using `init_db()`.
@@ -211,27 +209,3 @@ PROJECT_DOCUMENTATION.md
 
 ---
 
-## Deployment
-
-See:
-
-```text
-DEPLOYMENT_GUIDE.md
-```
-
----
-
-## Final Deliverables Included
-
-- Complete working AI Freelancer Assistant
-- Responsive frontend UI
-- Functional Flask backend
-- MySQL database integration
-- AI API integration
-- CRUD operations
-- Authentication system
-- PDF download functionality
-- Database file
-- API documentation
-- Project documentation
-- Deployment guide
