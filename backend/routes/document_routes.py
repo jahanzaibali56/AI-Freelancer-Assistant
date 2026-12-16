@@ -3,6 +3,7 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 from db import get_db_connection
 from ai_service import generate_ai_content
 from pdf_utils import create_pdf
+from money import decimal_amount
 
 
 document_bp = Blueprint("documents", __name__)
@@ -90,9 +91,13 @@ def generate_invoice():
     if any(not str(data.get(field, "")).strip() for field in required):
         return jsonify({"message": "Client details, project details, services, amount, and due date are required"}), 400
 
-    amount = float(data.get("amount", 0) or 0)
-    tax = float(data.get("tax", 0) or 0)
-    total_amount = amount + (amount * tax / 100)
+    try:
+        amount = decimal_amount(data["amount"])
+        tax = decimal_amount(data.get("tax") or 0)
+        total_amount = decimal_amount(amount * (1 + tax / 100))
+    except ValueError as error:
+        return jsonify({"message": str(error)}), 400
+
     invoice_number = f"INV-{user_id}-{int(__import__('time').time())}"
 
     connection = get_db_connection()

@@ -2,6 +2,8 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from db import get_db_connection
 from ai_service import generate_ai_content
+from decimal import Decimal
+from money import decimal_amount
 
 
 gig_pricing_bp = Blueprint("gig_pricing", __name__)
@@ -92,18 +94,27 @@ def calculate_pricing():
     if any(not str(data.get(field, "")).strip() for field in required):
         return jsonify({"message": "Hourly rate, estimated hours, complexity, and urgency are required"}), 400
 
-    hourly_rate = float(data.get("hourly_rate", 0) or 0)
-    estimated_hours = float(data.get("estimated_hours", 0) or 0)
-    additional_charges = float(data.get("additional_charges", 0) or 0)
-    tax = float(data.get("tax", 0) or 0)
+    complexity = data["project_complexity"]
+    urgency = data["urgency"]
+    if not isinstance(complexity, str) or not isinstance(urgency, str):
+        return jsonify({"message": "Select a project complexity and urgency"}), 400
 
-    complexity_map = {"Low": 1.0, "Medium": 1.25, "High": 1.5, "Expert": 1.8}
-    urgency_map = {"Normal": 1.0, "Fast": 1.2, "Urgent": 1.5}
-    complexity_factor = complexity_map.get(data.get("project_complexity"), 1.0)
-    urgency_factor = urgency_map.get(data.get("urgency"), 1.0)
+    complexity_factors = {"Low": "1", "Medium": "1.25", "High": "1.5", "Expert": "1.8"}
+    urgency_factors = {"Normal": "1", "Fast": "1.2", "Urgent": "1.5"}
+    if complexity not in complexity_factors or urgency not in urgency_factors:
+        return jsonify({"message": "Select a project complexity and urgency"}), 400
 
-    subtotal = (hourly_rate * estimated_hours * complexity_factor * urgency_factor) + additional_charges
-    suggested_price = subtotal + (subtotal * tax / 100)
+    try:
+        hourly_rate = decimal_amount(data["hourly_rate"])
+        estimated_hours = decimal_amount(data["estimated_hours"])
+        additional_charges = decimal_amount(data.get("additional_charges") or 0)
+        tax = decimal_amount(data.get("tax") or 0)
+        subtotal = (hourly_rate * estimated_hours * Decimal(complexity_factors[complexity])
+                    * Decimal(urgency_factors[urgency])) + additional_charges
+        suggested_price = decimal_amount(subtotal * (1 + tax / 100))
+    except ValueError as error:
+        return jsonify({"message": str(error)}), 400
+
     recommended_delivery_time = "1-2 days" if estimated_hours <= 8 else "3-5 days" if estimated_hours <= 25 else "1-2 weeks"
 
     ai_text, provider = generate_ai_content("pricing", {**data, "suggested_price": suggested_price})

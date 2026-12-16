@@ -1,12 +1,8 @@
 import os
-from pathlib import Path
-from dotenv import load_dotenv
-from groq import Groq
+from flask import current_app
+from groq import Groq, GroqError
 
-BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR / ".env")
-
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+from config import Config
 
 
 def fallback_content(content_type, data):
@@ -53,9 +49,9 @@ A: Project details, requirements, and references.
 """
 
     if content_type == "pricing":
-        base = float(data.get("hourly_rate", 0) or 0) * float(data.get("estimated_hours", 0) or 0)
+        price = data["suggested_price"]
         return f"""
-Suggested Price: {base:.2f}
+Suggested Price: {price:.2f}
 
 Recommended Delivery Time: Based on the estimated hours and urgency.
 
@@ -182,27 +178,32 @@ Terms and Conditions: {data.get("terms_conditions")}
 
 
 def generate_ai_content(content_type, data):
-    prompt = build_prompt(content_type, data)
-
-    try:
-        response = client.chat.completions.create(
-            model=os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"),
-            messages=[
-                {
-                    "role": "system",
-                    "content": "You are a professional AI assistant for freelancers."
-                },
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ],
-            temperature=0.7,
-            max_tokens=1200
-        )
-
-        return response.choices[0].message.content, "Groq"
-
-    except Exception as error:
-        print("Groq API Error:", error)
+    if not Config.GROQ_API_KEY:
         return fallback_content(content_type, data), "Fallback AI"
+
+    prompt = build_prompt(content_type, data)
+    try:
+        with Groq(api_key=Config.GROQ_API_KEY, timeout=15, max_retries=0) as client:
+            response = client.chat.completions.create(
+                model=os.getenv("GROQ_MODEL") or "llama-3.1-8b-instant",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are a professional AI assistant for freelancers."
+                    },
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ],
+                temperature=0.7,
+                max_tokens=1200
+            )
+
+        content = response.choices[0].message.content
+        if content:
+            return content, "Groq"
+    except GroqError as error:
+        current_app.logger.warning("Groq generation failed (%s)", type(error).__name__)
+
+    return fallback_content(content_type, data), "Fallback AI"
