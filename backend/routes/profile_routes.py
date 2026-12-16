@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from extensions import bcrypt
+from routes.auth_routes import json_fields, password_error, text_field
 from db import get_db_connection
 
 profile_bp = Blueprint("profile", __name__)
@@ -75,23 +76,23 @@ def update_profile():
 @jwt_required()
 def change_password():
     user_id = get_jwt_identity()
-    data = request.get_json() or {}
-    current_password = data.get("current_password", "")
-    new_password = data.get("new_password", "")
+    data = json_fields()
+    current_password = text_field(data, "current_password")
+    new_password = text_field(data, "new_password")
     if not current_password or not new_password:
         return jsonify({"message": "Current password and new password are required"}), 400
-    if len(new_password) < 6:
-        return jsonify({"message": "New password must be at least 6 characters"}), 400
+    if message := password_error(new_password):
+        return jsonify({"message": message}), 400
     connection = get_db_connection()
     cursor = connection.cursor(dictionary=True)
     cursor.execute("SELECT password_hash FROM users WHERE id=%s", (user_id,))
     user = cursor.fetchone()
-    if not user or not bcrypt.check_password_hash(user["password_hash"], current_password):
+    if not user or password_error(current_password) or not bcrypt.check_password_hash(user["password_hash"], current_password):
         cursor.close()
         connection.close()
         return jsonify({"message": "Current password is incorrect"}), 400
     password_hash = bcrypt.generate_password_hash(new_password).decode("utf-8")
-    cursor.execute("UPDATE users SET password_hash=%s WHERE id=%s", (password_hash, user_id))
+    cursor.execute("UPDATE users SET password_hash=%s, reset_token=NULL WHERE id=%s", (password_hash, user_id))
     connection.commit()
     cursor.close()
     connection.close()

@@ -36,7 +36,7 @@ AI Freelancer Assistant is a full-stack AI-powered web application that helps fr
 - Smart pricing calculator
 - Client reply generator
 - Contract generator
-- Gemini API integration
+- Groq API integration with built-in templates as a fallback
 - Fallback AI response handling for quota/API errors
 
 ### Business Documents
@@ -131,6 +131,7 @@ AI-Freelancer-Assistant/
 
 ```bash
 cd backend
+cp .env.example .env
 python3 -m pip install -r requirements.txt
 python3 app.py
 ```
@@ -147,7 +148,7 @@ http://localhost:5000
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -161,19 +162,9 @@ http://localhost:5173
 
 ## Environment Variables
 
-Create `backend/.env`:
-
-```env
-SECRET_KEY=change_this_secret_key
-JWT_SECRET_KEY=change_this_jwt_secret_key
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=
-DB_NAME=ai_freelancer_assistant
-DB_PORT=3306
-GROQ_API_KEY=your_gemini_api_key_here
-GROQ_MODEL=
-```
+Use `backend/.env.example` for local MySQL credentials and optional Groq and email
+settings. Vite defaults to `http://localhost:5000/api` during development. Set
+`VITE_API_URL` in `frontend/.env` to use a different API.
 
 ---
 
@@ -209,3 +200,25 @@ PROJECT_DOCUMENTATION.md
 
 ---
 
+## Deployment from GitHub
+
+Link the same GitHub repository and production branch in Railway and Vercel.
+
+| Service | Setting | Value |
+| --- | --- | --- |
+| Railway API | Root directory | `/backend` |
+| Railway API | Start command | `gunicorn app:app` |
+| Railway API | Health check path | `/api/health` |
+| Railway API | MySQL connection | `MYSQL_URL=${{MySQL.MYSQL_URL}}` using your MySQL service name, or the existing `DB_*` settings |
+| Railway API | Secrets | `SECRET_KEY` and `JWT_SECRET_KEY`, each generated separately |
+| Vercel frontend | Root directory and framework | `frontend`, Vite |
+| Vercel frontend | `VITE_API_URL` | Public HTTPS URL of the Railway API, for example `https://your-api.up.railway.app/api` |
+
+The API initializes tables inside the selected MySQL database on startup.
+Check the Railway domain’s `/api/health` for a 200 response before testing registration.
+Vercel reads `VITE_API_URL` at build time. Redeploy after updating it and open
+`/register` directly to check the SPA rewrite.
+
+Optionally set `FRONTEND_ORIGIN` to the Vercel origin to restrict CORS to that
+frontend. To enable password-reset email, also set `RESEND_API_KEY` and
+`RESET_EMAIL_FROM` to a sender on a verified Resend domain.

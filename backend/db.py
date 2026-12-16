@@ -1,33 +1,46 @@
+import re
+
 import mysql.connector
 from mysql.connector import Error
+
 from config import Config
+
+
+class DatabaseUnavailable(RuntimeError):
+    pass
+
+
+def connect(database):
+    return mysql.connector.connect(
+        host=Config.DB_HOST,
+        user=Config.DB_USER,
+        password=Config.DB_PASSWORD,
+        database=database,
+        port=Config.DB_PORT,
+        connection_timeout=5,
+    )
 
 
 def get_db_connection():
     try:
-        connection = mysql.connector.connect(
-            host=Config.DB_HOST,
-            user=Config.DB_USER,
-            password=Config.DB_PASSWORD,
-            database=Config.DB_NAME,
-            port=Config.DB_PORT,
-        )
-        return connection
+        return connect(Config.DB_NAME)
     except Error as error:
-        raise RuntimeError(f"Database connection failed: {error}")
+        raise DatabaseUnavailable("Could not connect to MySQL") from error
 
 
-def init_db():
-    connection = mysql.connector.connect(
-        host=Config.DB_HOST,
-        user=Config.DB_USER,
-        password=Config.DB_PASSWORD,
-        port=Config.DB_PORT,
-    )
-    cursor = connection.cursor()
-    cursor.execute(f"CREATE DATABASE IF NOT EXISTS {Config.DB_NAME}")
-    cursor.execute(f"USE {Config.DB_NAME}")
+def init_db(create_database=False):
+    if create_database:
+        if not re.fullmatch(r"[A-Za-z0-9_]+", Config.DB_NAME):
+            raise ValueError("DB_NAME must contain only letters, digits and underscores")
+        with connect(None) as connection, connection.cursor() as cursor:
+            cursor.execute(f"CREATE DATABASE IF NOT EXISTS `{Config.DB_NAME}`")
 
+    with get_db_connection() as connection, connection.cursor() as cursor:
+        create_tables(cursor)
+        connection.commit()
+
+
+def create_tables(cursor):
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -216,7 +229,3 @@ def init_db():
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
     """)
-
-    connection.commit()
-    cursor.close()
-    connection.close()

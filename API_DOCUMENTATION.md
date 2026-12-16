@@ -14,7 +14,7 @@ Authorization: Bearer <JWT_TOKEN>
 |---|---|---|
 | POST | `/auth/register` | Register user |
 | POST | `/auth/login` | Login user |
-| POST | `/auth/forgot-password` | Generate reset token for testing |
+| POST | `/auth/forgot-password` | Email a password reset link when email delivery is configured |
 | POST | `/auth/reset-password` | Reset password |
 | GET | `/auth/me` | Get logged-in user |
 
